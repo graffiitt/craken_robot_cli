@@ -1,0 +1,54 @@
+syntax = "proto3";
+import "google/protobuf/empty.proto";
+
+package RPCService;
+
+service IO{
+    rpc setState(StatusRequest) returns (StatusResponce) {}
+    rpc getStates(google.protobuf.Empty) returns (StateResponce) {}
+}
+
+message StatusRequest{
+    int32 id = 1;
+    bool state = 2;
+}
+
+message StatusResponce{
+    bool status = 1;
+    string err = 2;
+}
+
+message StateResponce{
+    repeated bool state = 1;
+    string err = 2;
+}
+
+service Executor{
+    rpc execFunction(ExecFuncRequest) returns (google.protobuf.Empty) {}
+    rpc execCmdStream(google.protobuf.Empty) returns (ExecCmdResponce) {}
+    rpc loadProgramm(LoadProgRequest) returns (StatusResponce) {}
+}
+
+enum FuncEnum {
+    EXECENUM_RUN = 0;
+    EXECENUM_STEP = 1;
+    EXECENUM_HOLD = 2;
+    EXECENUM_NONE = 3;
+}
+
+message ExecFuncRequest{
+    FuncEnum funcEnum = 1;
+}
+
+message ExecCmdResponce{
+    bool isHold = 1;
+    bool isStep = 2;
+    bool isRunning = 3;
+    bool stateIO = 4;
+    int32 numberCmd = 5;
+    string err = 6;
+}
+
+message LoadProgRequest{
+    int32 id = 1;
+}
