@@ -15,8 +15,9 @@ public:
   virtual bool execute(const QJsonObject &data,
                        const std::vector<CommandData> &prg,
                        int &currNumCmd) override {
-    qDebug() << "Executing IOCmd" << __FUNCTION__ << data << currNumCmd;
-    bool state = data.value("state").toBool();
+
+    qDebug() << "Executing IOCmd" << __PRETTY_FUNCTION__ << data << currNumCmd;
+    bool state = static_cast<int>(data.value("state").toInt());
     int pinId = data.value("pinID").toInt();
 
     return io_service_->setState(pinId, state);

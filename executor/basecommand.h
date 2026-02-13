@@ -18,8 +18,8 @@ public:
     LABEL = 0x03, // yes
     MSG = 0x04,   // yes
     IO = 0x05,    // yes
-    GOTO = 0x06,
-    WAIT = 0x07,
+    GOTO = 0x06,  // yes
+    WAIT = 0x07,  // yes
     IF = 0x08,
     MATH = 0x09,
   };

@@ -5,11 +5,14 @@
 #include <iostream>
 
 #include "commands/io/iocmd.h"
+#include "commands/logic/gotocmd.h"
+#include "commands/logic/waitcmd.h"
+#include "commands/logic/ifcmd.h"
 #include "emptycmd.h"
 
 ExecutorPrg::ExecutorPrg(IO_Service *io_service) {
 
-  dbWorker.connect("192.168.31.179", 5434, "craken_db", "vlad", "111222");
+  // dbWorker.connect("192.168.31.179", 5434, "craken_db", "vlad", "111222");
   exec_thread_ = std::thread(&ExecutorPrg::run, this);
 
   // Регистрируем команды
@@ -21,6 +24,15 @@ ExecutorPrg::ExecutorPrg(IO_Service *io_service) {
 
   auto cmd_io = new IOCmd(io_service);
   registerCmd(cmd_io);
+
+  auto cmd_goto = new GotoCmd();
+  registerCmd(cmd_goto);
+
+  auto cmd_wait = new WaitCmd();
+  registerCmd(cmd_wait);
+
+  auto cmd_if = new IFCmd(io_service);
+  registerCmd(cmd_if);
 }
 
 ExecutorPrg::~ExecutorPrg() {
@@ -91,6 +103,12 @@ void ExecutorPrg::stopProgramm() {
   exec_state_.isRunning = false;
   exec_state_.isHold = true;
   // TODO: send stop to robot
+  auto cmd_type = program_[exec_state_.currentCmdNum].typeCmd;
+  auto it =
+      registered_cmds_.find(static_cast<CommandData::CMD_TYPE_t>(cmd_type));
+  if (it != registered_cmds_.end()) {
+    it->second->stop();
+  }
 }
 
 void ExecutorPrg::changeModeExec() {
@@ -109,8 +127,7 @@ void ExecutorPrg::run() {
     }
     mutex_.lock();
     // Выполнение программы
-    if (!exec_state_.isRunning)
-    {
+    if (!exec_state_.isRunning) {
       mutex_.unlock();
       continue;
     }
@@ -120,6 +137,8 @@ void ExecutorPrg::run() {
 
     if (!executeCurrentCmd()) {
       exec_state_.isRunning = false;
+      exec_state_.lastError = "Error executing command number " +
+                              std::to_string(exec_state_.currentCmdNum);
       mutex_.unlock();
       continue;
     }
@@ -159,6 +178,7 @@ bool ExecutorPrg::executeCurrentCmd() {
       registered_cmds_.find(static_cast<CommandData::CMD_TYPE_t>(cmd_type));
   if (it == registered_cmds_.end()) {
     exec_state_.lastError = "Unknown command type: " + std::to_string(cmd_type);
+    std::cout << exec_state_.lastError << std::endl;
     return false;
   }
 
