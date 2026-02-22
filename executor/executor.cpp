@@ -1,5 +1,4 @@
 #include "executor.h"
-#include "ioservice.h"
 #include <QJsonDocument>
 #include <chrono>
 #include <iostream>
@@ -10,9 +9,9 @@
 #include "commands/logic/ifcmd.h"
 #include "emptycmd.h"
 
-ExecutorPrg::ExecutorPrg(IO_Service *io_service) {
+ExecutorPrg::ExecutorPrg(IO_Service *io_service): io_service_(io_service) {
 
-  // dbWorker.connect("192.168.31.179", 5434, "craken_db", "vlad", "111222");
+  dbWorker.connect("192.168.31.179", 5434, "craken_db", "vlad", "111222");
   exec_thread_ = std::thread(&ExecutorPrg::run, this);
 
   // Регистрируем команды

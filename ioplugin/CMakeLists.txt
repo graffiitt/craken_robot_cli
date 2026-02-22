@@ -5,6 +5,9 @@ project(IOPlugin VERSION 0.1 LANGUAGES CXX)
 # set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS SerialBus)
+
+
 set(LIB_TYPE "STATIC")
 
 FILE(GLOB ORIGIN *.h *.cpp *.ui)
@@ -20,6 +23,7 @@ add_library(
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt${QT_VERSION_MAJOR}::Core
+        Qt${QT_VERSION_MAJOR}::SerialBus
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

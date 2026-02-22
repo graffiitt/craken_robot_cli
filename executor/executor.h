@@ -7,8 +7,8 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+#include "ioservice.h"
 
-class IO_Service;
 class ExecutorPrg final {
 public:
   enum ModeExecution {
@@ -36,6 +36,7 @@ public:
   void changeModeExec();
   const ExecState &getExecState() {
     std::lock_guard<std::mutex> lock(mutex_);
+    exec_state_.stateIO = io_service_->isError();
     return exec_state_;
   }
 
@@ -59,6 +60,7 @@ private:
   std::map<CommandData::CMD_TYPE_t, BaseCommand*> registered_cmds_;
 
   DBWorker dbWorker;
+  IO_Service *io_service_{nullptr};
 };
 
 #endif
