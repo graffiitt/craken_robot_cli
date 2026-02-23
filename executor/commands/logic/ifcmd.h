@@ -38,9 +38,13 @@ public:
       break;
     case ConditionName::IO: {
       bool state;
-      if (io_service_->getState(data["cond1"].toObject()["it1"].toInt(), state))
+      if (!io_service_->getState(data["cond1"].toObject()["it1"].toInt(),
+                                 state)) {
+        qDebug() << "Error reading IO state in IFCmd";
         return false;
+      }
       it1 = state;
+      qDebug() << "IFCmd read IO state:" << it1 << state;
     } break;
     default:
       qDebug() << "Unknown condition type it1 in IFCmd";
@@ -63,8 +67,11 @@ public:
       break;
     case ConditionName::IO: {
       bool state;
-      if (io_service_->getState(data["cond2"].toObject()["it1"].toInt(), state))
+      if (!io_service_->getState(data["cond2"].toObject()["it1"].toInt(),
+                                 state)) {
+        qDebug() << "Error reading IO state in IFCmd";
         return false;
+      }
       it2 = state;
     } break;
     default:
@@ -91,17 +98,17 @@ public:
     }
 
     if (res) { // переход по условию
-       int targetLabelId = data.value("goto").toInt();
-        // Поиск команды с указанной меткой
-        for (size_t i = 0; i < prg.size(); ++i) {
-            if (prg[i].typeCmd == CommandData::CMD_TYPE_t::LABEL &&
-                prg[i].data["num"].toInt() == targetLabelId) {
-                currNumCmd = static_cast<int>(i);
-                return true;
-            }
+      int targetLabelId = data.value("goto").toInt();
+      // Поиск команды с указанной меткой
+      for (size_t i = 0; i < prg.size(); ++i) {
+        if (prg[i].typeCmd == CommandData::CMD_TYPE_t::LABEL &&
+            prg[i].data["num"].toInt() == targetLabelId) {
+          currNumCmd = static_cast<int>(i);
+          return true;
         }
-        qDebug() << "Label with ID" << targetLabelId << "not found.";
-        return false;
+      }
+      qDebug() << "Label with ID" << targetLabelId << "not found.";
+      return false;
     }
     return true;
   }

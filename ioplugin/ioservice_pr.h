@@ -89,7 +89,7 @@ public slots:
       return false;
     }
 
-    auto unit = QModbusDataUnit(QModbusDataUnit::Coils, 0, 16);
+    auto unit = QModbusDataUnit(QModbusDataUnit::Coils, id, 1);
     if (auto reply = modbusClient->sendReadRequest(unit, mb_addr)) {
       if (!reply->isFinished()) {
         bool isFinished = false;

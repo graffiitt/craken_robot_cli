@@ -7,6 +7,7 @@
 #include "commands/logic/gotocmd.h"
 #include "commands/logic/waitcmd.h"
 #include "commands/logic/ifcmd.h"
+#include "commands/math/mathcmd.h"
 #include "emptycmd.h"
 
 ExecutorPrg::ExecutorPrg(IO_Service *io_service): io_service_(io_service) {
@@ -32,6 +33,9 @@ ExecutorPrg::ExecutorPrg(IO_Service *io_service): io_service_(io_service) {
 
   auto cmd_if = new IFCmd(io_service);
   registerCmd(cmd_if);
+
+  auto cmd_math = new MathCmd();
+  registerCmd(cmd_math);
 }
 
 ExecutorPrg::~ExecutorPrg() {
@@ -76,6 +80,8 @@ bool ExecutorPrg::loadProgramm(int idPrg) {
     for (const auto &cmd : buff) {
       if (cmd.id_next == next_id) {
         appendCmd(cmd.id);
+        std::cout << "Loaded command ID " << cmd.id << ": " << cmd.data["text"].toString().toStdString()
+                  << std::endl;
         program_.push_back(cmd);
       }
     }
