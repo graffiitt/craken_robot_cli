@@ -8,6 +8,25 @@ service IO{
     rpc getStates(google.protobuf.Empty) returns (StateResponce) {}
 }
 
+service Robot{
+    rpc moveRobot(RobotPosition) returns (StatusResponce) {}
+    rpc moveSingleAxis(SingleAxisMove) returns (StatusResponce) {}
+    rpc getRobotPosition(google.protobuf.Empty) returns (RobotPositionResponse) {}
+    rpc streamRobotPosition(google.protobuf.Empty) returns (stream RobotPositionResponse) {}
+}
+
+service RegisterService{
+    rpc writeRegister(RegisterEntry) returns (StatusResponce) {}
+    rpc writePositionRegister(PositionEntry) returns (StatusResponce) {}
+    rpc readAllRegisters(google.protobuf.Empty) returns (AllRegistersResponse) {}
+}
+
+service Executor{
+    rpc execFunction(ExecFuncRequest) returns (google.protobuf.Empty) {}
+    rpc execCmdStream(google.protobuf.Empty) returns (ExecCmdResponce) {}
+    rpc loadProgramm(LoadProgRequest) returns (StatusResponce) {}
+}
+
 message StatusRequest{
     int32 id = 1;
     bool state = 2;
@@ -21,12 +40,6 @@ message StatusResponce{
 message StateResponce{
     repeated bool state = 1;
     string err = 2;
-}
-
-service Executor{
-    rpc execFunction(ExecFuncRequest) returns (google.protobuf.Empty) {}
-    rpc execCmdStream(google.protobuf.Empty) returns (ExecCmdResponce) {}
-    rpc loadProgramm(LoadProgRequest) returns (StatusResponce) {}
 }
 
 enum FuncEnum {
@@ -52,3 +65,43 @@ message ExecCmdResponce{
 message LoadProgRequest{
     int32 id = 1;
 }
+
+message RobotPosition{
+    float axis1 = 1;
+    float axis2 = 2;
+    float axis3 = 3;
+    float axis4 = 4;
+}
+
+message RobotPositionResponse{
+    RobotPosition position = 1;
+    string err = 2;
+}
+
+message SingleAxisMove{
+    int32 axis = 1;
+    float value = 2;
+}
+
+// --- register service messages ---
+message RegisterEntry{
+    int32 id = 1;
+    double value = 2;
+}
+
+message RegisterResponse{
+    double value = 1;
+    string err = 2;
+}
+
+message PositionEntry{
+    int32 id = 1;
+    RobotPosition position = 2;
+}
+
+message AllRegistersResponse{
+    repeated RegisterEntry registers = 1;
+    repeated PositionEntry positions = 2;
+    string err = 3;
+}
+
