@@ -40,6 +40,9 @@ public:
     return exec_state_;
   }
 
+  Register *getGlobalRegisters() { return &gl_registers_; }
+  PositionRegister *getGlobalPositionRegister() { return &gl_position_register_; }
+
 private:
   void run();
   void registerCmd(BaseCommand *cmd);

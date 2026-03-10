@@ -27,15 +27,19 @@ struct Pose {
 class BaseRegister {
 public:
   virtual double getRegister(int id) { return 0.0; };
-  virtual void setRegister(int id, double value) {};
+  virtual bool setRegister(int id, double value) { return false; };
 
   virtual double getPositionRegister(int id, int idAxis) { return 0.0; };
-  virtual void setPositionRegister(int id, int idAxis, double value) {};
+  virtual bool setPositionRegister(int id, int idAxis, double value){ return false;};
 };
 
 class Register : public BaseRegister {
 public:
-  explicit Register() { loadFromFile("register.bin"); }
+  explicit Register() {
+    if (!loadFromFile("register.bin")) {
+      initTable();
+    }
+  }
   ~Register() { saveToFile("register.bin"); }
 
   double getRegister(int id) override {
@@ -44,10 +48,13 @@ public:
     return 0.0;
   }
 
-  void setRegister(int id, double value) override {
-    if (id < table.size())
+  bool setRegister(int id, double value) override {
+    if (id < table.size()) {
       table[id] = value;
-    saveToFile("register.bin");
+      saveToFile("register.bin");
+      return true;
+    }
+    return false;
   }
 
 private:
@@ -76,11 +83,22 @@ private:
     file.close();
     return true;
   }
+
+  void initTable() {
+    table.resize(8);
+    for (int &value : table) {
+      value = 0;
+    }
+  }
 };
 
 class PositionRegister : public BaseRegister {
 public:
-  explicit PositionRegister() { loadFromFile("position_register.bin"); }
+  explicit PositionRegister() {
+    if (!loadFromFile("position_register.bin")) {
+      initTable();
+    }
+  }
   ~PositionRegister() { saveToFile("position_register.bin"); }
 
   Pose getPositionRegister(int id) {
@@ -95,14 +113,24 @@ public:
     return 0.0;
   }
 
-  void setPositionRegister(int id, int idAxis, double value) override {
+  bool setPositionRegister(int id, int idAxis, double value) override {
     if (id < table.size()) {
       // table[id].j1 = value;
       ((double *)(&(table[id])))[idAxis] = value;
+      saveToFile("position_register.bin");
+      return true;
     }
-
-    saveToFile("position_register.bin");
+    return false;
   }
+
+  bool setPositionRegister(int id, Pose pose) {
+    if (id < table.size()) {
+      table[id] = pose;
+      saveToFile("position_register.bin");
+      return true;
+    }
+    return false;
+    }
 
 private:
   QVector<Pose> table;
@@ -129,6 +157,16 @@ private:
     in >> table;
     file.close();
     return true;
+  }
+
+  void initTable() {
+    table.resize(8);
+    for (Pose &pose : table) {
+      pose.j1 = 0.0;
+      pose.j2 = 0.0;
+      pose.j3 = 0.0;
+      pose.j4 = 0.0;
+    }
   }
 };
 

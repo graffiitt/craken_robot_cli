@@ -13,6 +13,8 @@ service Robot{
     rpc moveSingleAxis(SingleAxisMove) returns (StatusResponce) {}
     rpc getRobotPosition(google.protobuf.Empty) returns (RobotPositionResponse) {}
     rpc streamRobotPosition(google.protobuf.Empty) returns (stream RobotPositionResponse) {}
+    rpc getMovementStatus(google.protobuf.Empty) returns (MovementStatus) {}
+    rpc stopMovement(google.protobuf.Empty) returns (StatusResponce) {}
 }
 
 service RegisterService{
@@ -103,5 +105,18 @@ message AllRegistersResponse{
     repeated RegisterEntry registers = 1;
     repeated PositionEntry positions = 2;
     string err = 3;
+}
+
+message MovementStatus{
+    enum State {
+        IDLE = 0;
+        MOVING = 1;
+        PAUSED = 2;
+        ERROR = 3;
+    }
+    State state = 1;
+    bool is_moving = 2;
+    float progress = 3; // 0.0 - 1.0
+    string err = 4;
 }
 

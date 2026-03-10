@@ -17,6 +17,7 @@
 #include "ioservice.h"
 
 #include "proto/api_craken.pb.h"
+#include "registers.h"
 #include <QCoreApplication>
 
 using google::protobuf::Empty;
@@ -39,6 +40,11 @@ using RPCService::ExecFuncRequest;
 using RPCService::Executor;
 using RPCService::LoadProgRequest;
 
+using RPCService::AllRegistersResponse;
+using RPCService::PositionEntry;
+using RPCService::RegisterEntry;
+using RPCService::RegisterService;
+
 class ServerImpl final {
 public:
   ~ServerImpl() {
@@ -59,7 +65,7 @@ public:
 
   // Запуск сервера
   void Run(size_t thread_count = 2) {
-    
+
     executor_prg = new ExecutorPrg(&io_service);
 
     std::string server_address("0.0.0.0:8332");
@@ -68,6 +74,7 @@ public:
     builder.AddListeningPort(server_address, grpc::InsecureServerCredentials());
     builder.RegisterService(&service_IO_);
     builder.RegisterService(&service_Executor_);
+    builder.RegisterService(&service_Register_);
 
     // Создаем CompletionQueue для каждого потока
     for (size_t i = 0; i < thread_count; ++i) {
@@ -346,13 +353,13 @@ private:
     grpc::ServerAsyncResponseWriter<RPCService::ExecCmdResponce> responder_;
   };
 
-class ExecFuncCallData final : public CallData {
+  class ExecFuncCallData final : public CallData {
   public:
-    ExecFuncCallData(Executor::AsyncService *service,
-                      ServerCompletionQueue *cq, ExecutorPrg *executor_prg)
-          : CallData(), service_(service), cq_(cq), responder_(&ctx_),
-            executor_prg(executor_prg) {
-        Proceed();
+    ExecFuncCallData(Executor::AsyncService *service, ServerCompletionQueue *cq,
+                     ExecutorPrg *executor_prg)
+        : CallData(), service_(service), cq_(cq), responder_(&ctx_),
+          executor_prg(executor_prg) {
+      Proceed();
     }
     void Proceed() override {
       if (status_ == CREATE) {
@@ -372,8 +379,8 @@ class ExecFuncCallData final : public CallData {
 
   private:
     void processRequest() {
-      std::cout << "Received exec function request: "
-                << request_.funcenum() << std::endl;
+      std::cout << "Received exec function request: " << request_.funcenum()
+                << std::endl;
 
       switch (request_.funcenum()) {
       case RPCService::FuncEnum::EXECENUM_RUN:
@@ -396,7 +403,174 @@ class ExecFuncCallData final : public CallData {
     Executor::AsyncService *service_;
     ServerCompletionQueue *cq_;
     ServerAsyncResponseWriter<Empty> responder_;
-    };
+  };
+
+  class WriteRegisterCallData final : public CallData {
+  public:
+    WriteRegisterCallData(RegisterService::AsyncService *service,
+                          ServerCompletionQueue *cq, Register *registers)
+        : CallData(), service_(service), cq_(cq), responder_(&ctx_),
+          registers(registers) {
+      Proceed();
+    }
+
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequestwriteRegister(&ctx_, &request_, &responder_, cq_, cq_,
+                                       this);
+      } else if (status_ == PROCESS) {
+        new WriteRegisterCallData(service_, cq_, registers);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+
+  private:
+    Register *registers;
+    RegisterService::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<StatusResponce> responder_;
+    RegisterEntry request_;
+    StatusResponce reply_;
+
+    void processRequest() {
+      int id = request_.id();
+      double value = request_.value();
+
+      bool res = registers->setRegister(id, value);
+      if (res) {
+
+        reply_.set_status(res);
+        reply_.set_err("Ok");
+        std::cout << "Register " << id << " set to " << value << std::endl;
+      } else {
+        char str[100];
+        std::snprintf(str, sizeof str, "error set register id %d", id);
+        reply_.set_status(res);
+        reply_.set_err(str);
+        std::cout << "Failed to set register " << id << std::endl;
+      }
+    }
+  };
+
+  class WritePoseRegisterCallData final : public CallData {
+  public:
+    WritePoseRegisterCallData(RegisterService::AsyncService *service,
+                              ServerCompletionQueue *cq,
+                              PositionRegister *position_register)
+        : CallData(), service_(service), cq_(cq), responder_(&ctx_),
+          position_register(position_register) {
+      Proceed();
+    }
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequestwritePositionRegister(&ctx_, &request_, &responder_,
+                                               cq_, cq_, this);
+      } else if (status_ == PROCESS) {
+        new WritePoseRegisterCallData(service_, cq_, position_register);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+    void processRequest() {
+      int id = request_.id();
+      auto pos = request_.position();
+
+      bool res = position_register->setPositionRegister(
+          id, {pos.axis1(), pos.axis2(), pos.axis3(), pos.axis4()});
+
+      if (res) {
+        reply_.set_status(res);
+        reply_.set_err("Ok");
+        std::cout << "Position register " << id << " set to (" << pos.axis1()
+                  << ", " << pos.axis2() << ", " << pos.axis3() << ", "
+                  << pos.axis4() << ")" << std::endl;
+      } else {
+        char str[100];
+        std::snprintf(str, sizeof str, "error set position register id %d", id);
+        reply_.set_status(res);
+        reply_.set_err(str);
+        std::cout << "Failed to set position register " << id << std::endl;
+      }
+    }
+
+  private:
+    PositionRegister *position_register;
+    RegisterService::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<StatusResponce> responder_;
+    RPCService::PositionEntry request_;
+    StatusResponce reply_;
+  };
+
+  class ReadAllRegistersCallData final : public CallData {
+  public:
+    ReadAllRegistersCallData(RegisterService::AsyncService *service,
+                             ServerCompletionQueue *cq, Register *registers,
+                             PositionRegister *position_register)
+        : CallData(), service_(service), cq_(cq), responder_(&ctx_),
+          registers(registers), position_register(position_register) {
+      Proceed();
+    }
+
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequestreadAllRegisters(&ctx_, &request_, &responder_, cq_,
+                                          cq_, this);
+      } else if (status_ == PROCESS) {
+        new ReadAllRegistersCallData(service_, cq_, registers,
+                                     position_register);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+
+  private:
+    void processRequest() {
+      for (int i = 0; i < 8; i++) {
+        RegisterEntry *reg_entry = reply_.add_registers();
+        reg_entry->set_id(i);
+        reg_entry->set_value(registers->getRegister(i));
+      }
+      for (int i = 0; i < 8; i++) {
+        PositionEntry *pos_entry = reply_.add_positions();
+        pos_entry->set_id(i);
+        RPCService::RobotPosition *pos = pos_entry->mutable_position();
+        auto pose = position_register->getPositionRegister(i);
+        pos->set_axis1(pose.j1);
+        pos->set_axis2(pose.j2);
+        pos->set_axis3(pose.j3);
+        pos->set_axis4(pose.j4);
+      }
+      reply_.set_err("ok");
+    }
+
+    Register *registers;
+    PositionRegister *position_register;
+    RegisterService::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<AllRegistersResponse> responder_;
+    Empty request_;
+    AllRegistersResponse reply_;
+  };
 
   void HandleRpcs(size_t thread_index) {
     void *tag;
@@ -417,6 +591,19 @@ class ExecFuncCallData final : public CallData {
 
     new ExecFuncCallData(&service_Executor_,
                          completion_queues_[thread_index].get(), executor_prg);
+
+    new WriteRegisterCallData(&service_Register_,
+                              completion_queues_[thread_index].get(),
+                              executor_prg->getGlobalRegisters());
+
+      new WritePoseRegisterCallData(&service_Register_,
+                                  completion_queues_[thread_index].get(),
+                                  executor_prg->getGlobalPositionRegister());
+
+    new ReadAllRegistersCallData(&service_Register_,
+                                 completion_queues_[thread_index].get(),
+                                 executor_prg->getGlobalRegisters(),
+                                 executor_prg->getGlobalPositionRegister());
 
     std::cout << "Thread " << thread_index << " started handling RPCs"
               << std::endl;
@@ -445,6 +632,7 @@ class ExecFuncCallData final : public CallData {
 
   IO::AsyncService service_IO_;
   Executor::AsyncService service_Executor_;
+  RegisterService::AsyncService service_Register_;
 
   std::unique_ptr<Server> server_;
   std::vector<std::unique_ptr<ServerCompletionQueue>> completion_queues_;
