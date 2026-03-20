@@ -9,7 +9,7 @@ service IO{
 }
 
 service Robot{
-    rpc moveRobot(RobotPosition) returns (StatusResponce) {}
+    rpc moveRobot(PositionEntry) returns (StatusResponce) {}
     rpc moveSingleAxis(SingleAxisMove) returns (StatusResponce) {}
     rpc getRobotPosition(google.protobuf.Empty) returns (RobotPositionResponse) {}
     rpc streamRobotPosition(google.protobuf.Empty) returns (stream RobotPositionResponse) {}
@@ -83,6 +83,8 @@ message RobotPositionResponse{
 message SingleAxisMove{
     int32 axis = 1;
     float value = 2;
+    int32 acc = 3;
+    int32 speed = 4;
 }
 
 // --- register service messages ---
@@ -99,6 +101,8 @@ message RegisterResponse{
 message PositionEntry{
     int32 id = 1;
     RobotPosition position = 2;
+    int32 acc = 3;
+    int32 speed = 4;
 }
 
 message AllRegistersResponse{

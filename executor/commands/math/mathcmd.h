@@ -67,20 +67,24 @@ public:
     }
 
     // Сохранение результата
+    bool res = false;
     switch (data["cond_out"].toInt()) {
     case 0: // REG
-      global_registers_->setRegister(data["cond_out_item_1"].toInt(), result);
+      res = global_registers_->setRegister(data["cond_out_item_1"].toInt(), result);
       break;
     case 1: // POSREG
-      global_pos_register_->setPositionRegister(data["cond_out_item_1"].toInt(),
-                                                data["cond_out_item_2"].toInt(),
-                                                result);
+      res = global_pos_register_->setPositionRegister(data["cond_out_item_1"].toInt(),
+                                                      data["cond_out_item_2"].toInt(),
+                                                      result);
       break;
     default:
       qDebug() << "Unknown output type in MathCmd";
       return false;
     }
-    return true;
+    if (!res) {
+      qDebug() << "Failed to save result in MathCmd" << result;
+    }
+    return res;
   }
 };
 
