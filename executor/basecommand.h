@@ -20,8 +20,8 @@ public:
     IO = 0x05,    // yes
     GOTO = 0x06,  // yes
     WAIT = 0x07,  // yes
-    IF = 0x08,
-    MATH = 0x09,
+    IF = 0x08,    // yes
+    MATH = 0x09,  // yes
   };
 
   int id;         // уникальный id команды

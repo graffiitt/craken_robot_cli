@@ -35,6 +35,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt${QT_VERSION_MAJOR}::Core
         ${PostgreSQL_LIBRARIES}
         IOPlugin
+        RobotPlugin
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

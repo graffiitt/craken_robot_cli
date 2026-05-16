@@ -18,6 +18,7 @@
 
 #include "proto/api_craken.pb.h"
 #include "registers.h"
+#include "robot.h"
 #include <QCoreApplication>
 
 using google::protobuf::Empty;
@@ -44,6 +45,8 @@ using RPCService::AllRegistersResponse;
 using RPCService::PositionEntry;
 using RPCService::RegisterEntry;
 using RPCService::RegisterService;
+
+using RPCService::Robot;
 
 class ServerImpl final {
 public:
@@ -75,6 +78,7 @@ public:
     builder.RegisterService(&service_IO_);
     builder.RegisterService(&service_Executor_);
     builder.RegisterService(&service_Register_);
+    builder.RegisterService(&service_Robot_);
 
     // Создаем CompletionQueue для каждого потока
     for (size_t i = 0; i < thread_count; ++i) {
@@ -572,6 +576,131 @@ private:
     AllRegistersResponse reply_;
   };
 
+  class RobotMoveAxis final : public CallData {
+  public:
+    RobotMoveAxis(Robot::AsyncService *service, ServerCompletionQueue *cq,
+                  Service::Robot *robot)
+        : CallData(), cq_(cq), responder_(&ctx_), robot(robot), service_(service) {
+      Proceed();
+    }
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequestmoveSingleAxis(&ctx_, &request_, &responder_, cq_, cq_,
+                                        this);
+      } else if (status_ == PROCESS) {
+        new RobotMoveAxis(service_, cq_, robot);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+
+  private:
+    void processRequest() {
+      std::cout << "Received move axis request: axis " << request_.axis()
+                << ", pos " << request_.value() << " speed " << request_.speed()
+                << " acc " << request_.acc() << std::endl;
+      robot->setParams(request_.acc(), request_.speed());
+      robot->moveAxis(request_.axis(), request_.value());
+    }
+    Robot::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<StatusResponce> responder_;
+    RPCService::SingleAxisMove request_;
+    StatusResponce reply_;
+    Service::Robot *robot;
+  };
+
+  class StopRobot final : public CallData {
+  public:
+    StopRobot(Robot::AsyncService *service, ServerCompletionQueue *cq,
+              Service::Robot *robot)
+        : CallData(), cq_(cq), responder_(&ctx_), robot(robot), service_(service) {
+      Proceed();
+    }
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequeststopMovement(&ctx_, &request_, &responder_, cq_, cq_,
+                                      this);
+      } else if (status_ == PROCESS) {
+        new StopRobot(service_, cq_, robot);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+
+  private:
+    void processRequest() {
+      std::cout << "Received stop robot request" << std::endl;
+      robot->stop();
+    }
+    Robot::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<StatusResponce> responder_;
+    Empty request_;
+    StatusResponce reply_;
+    Service::Robot *robot;
+  };
+
+  class GetPoseRobot final : public CallData {
+  public:
+    GetPoseRobot(Robot::AsyncService *service, ServerCompletionQueue *cq,
+                 Service::Robot *robot)
+        : CallData(), cq_(cq), responder_(&ctx_), robot(robot), service_(service) {
+      Proceed();
+    }
+    void Proceed() override {
+      if (status_ == CREATE) {
+        status_ = PROCESS;
+        service_->RequestgetRobotPosition(&ctx_, &request_, &responder_, cq_,
+                                          cq_, this);
+      } else if (status_ == PROCESS) {
+        new GetPoseRobot(service_, cq_, robot);
+        processRequest();
+        status_ = FINISH;
+        responder_.Finish(reply_, Status::OK, this);
+      } else {
+        CHECK_EQ(status_, FINISH);
+        delete this;
+      }
+    }
+
+  private:
+    void processRequest() {
+      // std::cout << "Received get pose request" << std::endl;
+      auto pose = robot->getPose();
+      if(pose.size() != 4) {
+        reply_.set_err("error getting pose");
+        return;
+      }
+      auto response_pose = reply_.mutable_position();
+      response_pose->set_axis1(pose.at(0));
+      response_pose->set_axis2(pose.at(1));
+      response_pose->set_axis3(pose.at(2));
+      response_pose->set_axis4(pose.at(3));
+      reply_.set_err("ok");
+    }
+
+    Robot::AsyncService *service_;
+    ServerCompletionQueue *cq_;
+    ServerContext ctx_;
+    ServerAsyncResponseWriter<RPCService::RobotPositionResponse> responder_;
+    Empty request_;
+    RPCService::RobotPositionResponse reply_;
+    Service::Robot *robot;
+  };
+
   void HandleRpcs(size_t thread_index) {
     void *tag;
     bool ok;
@@ -596,7 +725,7 @@ private:
                               completion_queues_[thread_index].get(),
                               executor_prg->getGlobalRegisters());
 
-      new WritePoseRegisterCallData(&service_Register_,
+    new WritePoseRegisterCallData(&service_Register_,
                                   completion_queues_[thread_index].get(),
                                   executor_prg->getGlobalPositionRegister());
 
@@ -604,6 +733,15 @@ private:
                                  completion_queues_[thread_index].get(),
                                  executor_prg->getGlobalRegisters(),
                                  executor_prg->getGlobalPositionRegister());
+
+    new RobotMoveAxis(&service_Robot_, completion_queues_[thread_index].get(),
+                      &robot);
+
+    new StopRobot(&service_Robot_, completion_queues_[thread_index].get(),
+                  &robot);
+
+    new GetPoseRobot(&service_Robot_, completion_queues_[thread_index].get(),
+                     &robot);
 
     std::cout << "Thread " << thread_index << " started handling RPCs"
               << std::endl;
@@ -633,6 +771,7 @@ private:
   IO::AsyncService service_IO_;
   Executor::AsyncService service_Executor_;
   RegisterService::AsyncService service_Register_;
+  Robot::AsyncService service_Robot_;
 
   std::unique_ptr<Server> server_;
   std::vector<std::unique_ptr<ServerCompletionQueue>> completion_queues_;
@@ -640,6 +779,7 @@ private:
 
   IO_Service io_service;
   ExecutorPrg *executor_prg;
+  Service::Robot robot;
 };
 
 int main(int argc, char **argv) {

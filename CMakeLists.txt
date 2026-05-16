@@ -12,6 +12,7 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core)
 add_subdirectory(grpc_service)
 add_subdirectory(ioplugin)
 add_subdirectory(executor)
+add_subdirectory(robot)
 
 FILE(GLOB ORIGIN *.h *.cpp *.ui)
 
@@ -26,4 +27,5 @@ target_link_libraries(
     grpc_service   
     IOPlugin
     ExecPlugin
+    RobotPlugin
 )

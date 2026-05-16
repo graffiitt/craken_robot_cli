@@ -23,6 +23,7 @@ public slots:
     modbusClient = new QModbusRtuSerialMaster(this);
     modbusClient->setConnectionParameter(QModbusDevice::SerialPortNameParameter,
                                         "/dev/tty.usbmodem3368328D32371");
+                                        // "/dev/ttyUSB0");
     // const auto url = QUrl::fromUserInput("192.168.31.144:50000");
     // modbusClient->setConnectionParameter(QModbusDevice::NetworkAddressParameter,
                                         //  url.host());

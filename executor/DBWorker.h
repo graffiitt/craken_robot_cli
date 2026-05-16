@@ -28,7 +28,9 @@ public:
         QString connInfo = QString("host=%1 port=%2 dbname=%3 user=%4 password=%5")
                                .arg(host, QString::number(port), dbName, user, pwd);
 
-        db = PQconnectdb(connInfo.toStdString().c_str());
+        // db = PQconnectdb(connInfo.toStdString().c_str());
+        db = PQconnectStart(connInfo.toStdString().c_str());
+        QThread::sleep(1);
 
         if (!db || PQstatus(db) != CONNECTION_OK)
         {
