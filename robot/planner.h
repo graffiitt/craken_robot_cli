@@ -19,7 +19,7 @@ public:
   //                       [3] -> joint4
   static QList<QList<Point_t>> getPlan(const QList<double> &pointStart,
                                        const QList<double> &pointEnd, double acc) {
-    const double dt = 0.01; // sample time (s)
+    const double dt = 0.1; // sample time (s)
     const double EPS = 1e-9;
 
     const int n = pointStart.size();
@@ -134,8 +134,8 @@ public:
   }
 
 private:
-  static constexpr double maxSpeed = 100;
-  static constexpr double maxAcc = 50;
+  static constexpr double maxSpeed = 10;
+  static constexpr double maxAcc = 2;
 };
 
 #endif // PLANNER_H

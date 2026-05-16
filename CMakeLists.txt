@@ -13,6 +13,7 @@ add_subdirectory(grpc_service)
 add_subdirectory(ioplugin)
 add_subdirectory(executor)
 add_subdirectory(robot)
+add_subdirectory(tests)
 
 FILE(GLOB ORIGIN *.h *.cpp *.ui)
 
